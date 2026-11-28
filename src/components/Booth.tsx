@@ -729,40 +729,7 @@ export default function Booth() {
               </div>
             ) : (
               <div className="space-y-5">
-                <OptionGroup label="1 · Mode — berapa orang?">
-                  <div className="grid grid-cols-2 gap-2">
-                    {MODES.map((m) => (
-                      <Choice key={m.id} active={mode.id === m.id} onClick={() => setMode(m)} disabled={sessionActive}>
-                        <span className="font-display font-bold">{m.name}</span>
-                        <span className="block text-[11px] opacity-80">{m.desc}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </OptionGroup>
-
-                <OptionGroup label="2 · Layout — susunan pose">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-                    {LAYOUTS.map((l) => (
-                      <Choice key={l.id} active={layout.id === l.id} onClick={() => setLayout(l)} disabled={sessionActive}>
-                        <span className="font-display text-sm font-bold">{l.name}</span>
-                        <span className="block text-[11px] opacity-80">{l.desc}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </OptionGroup>
-
-                <OptionGroup label="3 · Cara Jepret — manual atau otomatis?">
-                  <div className="grid grid-cols-2 gap-2">
-                    {CAPTURE_MODES.map((c) => (
-                      <Choice key={c.id} active={captureMode === c.id} onClick={() => setCaptureMode(c.id)} disabled={sessionActive}>
-                        <span className="font-display font-bold">{c.name}</span>
-                        <span className="block text-[11px] opacity-80">{c.desc}</span>
-                      </Choice>
-                    ))}
-                  </div>
-                </OptionGroup>
-
-                <OptionGroup label="4 · Hitung Mundur — jeda sebelum jepret">
+                <OptionGroup label="Hitung Mundur — jeda sebelum jepret">
                   <div className="flex flex-wrap gap-2">
                     {[3, 5, 10].map((s) => (
                       <button
@@ -783,7 +750,7 @@ export default function Booth() {
                   </div>
                 </OptionGroup>
 
-                <OptionGroup label="5 · Filter — suasana foto">
+                <OptionGroup label="1 · Filter — suasana foto">
                   <div className="-mx-1 flex w-full max-w-full gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
                     {FILTERS.map((f) => {
                       const active = filter.id === f.id;
@@ -826,6 +793,39 @@ export default function Booth() {
                         </button>
                       );
                     })}
+                  </div>
+                </OptionGroup>
+
+                <OptionGroup label="2 · Mode — berapa orang?">
+                  <div className="grid grid-cols-2 gap-2">
+                    {MODES.map((m) => (
+                      <Choice key={m.id} active={mode.id === m.id} onClick={() => setMode(m)} disabled={sessionActive}>
+                        <span className="font-display font-bold">{m.name}</span>
+                        <span className="block text-[11px] opacity-80">{m.desc}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </OptionGroup>
+
+                <OptionGroup label="3 · Layout — susunan pose">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                    {LAYOUTS.map((l) => (
+                      <Choice key={l.id} active={layout.id === l.id} onClick={() => setLayout(l)} disabled={sessionActive}>
+                        <span className="font-display text-sm font-bold">{l.name}</span>
+                        <span className="block text-[11px] opacity-80">{l.desc}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </OptionGroup>
+
+                <OptionGroup label="4 · Cara Jepret — manual atau otomatis?">
+                  <div className="grid grid-cols-2 gap-2">
+                    {CAPTURE_MODES.map((c) => (
+                      <Choice key={c.id} active={captureMode === c.id} onClick={() => setCaptureMode(c.id)} disabled={sessionActive}>
+                        <span className="font-display font-bold">{c.name}</span>
+                        <span className="block text-[11px] opacity-80">{c.desc}</span>
+                      </Choice>
+                    ))}
                   </div>
                 </OptionGroup>
               </div>
