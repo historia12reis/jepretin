@@ -1,5 +1,3 @@
-"use client";
-
 const BULB_COLORS = ["#facc15", "#f472b6", "#38bdf8", "#4ade80", "#fb923c"];
 
 export function BulbRow({ count = 24 }: { count?: number }) {
@@ -83,19 +81,13 @@ export default function CarnivalHero() {
         </p>
         <a
           href="#booth"
-          onClick={() => {
-            // Tetap scroll ke #booth (perilaku anchor bawaan), sekaligus beri
-            // tahu Booth untuk menampilkan gerbang masuk. Booth yang menjaga
-            // agar modal hanya tampil sekali per mount.
-            window.dispatchEvent(new CustomEvent("jepretin:enter-booth"));
-          }}
           className="font-display mt-7 inline-block max-w-full rounded-full bg-gradient-to-r from-yellow-300 to-orange-400 px-6 py-4 text-xl font-extrabold text-indigo-950 shadow-[0_10px_0_rgba(0,0,0,0.4)] transition-transform hover:scale-105 active:translate-y-1 sm:px-8 sm:text-2xl"
         >
           🎪 Masuk Bilik Foto — Gratis!
         </a>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-indigo-200">
           <span className="rounded-full bg-white/10 px-3 py-1">👥 Berdua / Rame-rame 4-6 orang</span>
-          <span className="rounded-full bg-white/10 px-3 py-1">🖼️ 8 frame tematik</span>
+          <span className="rounded-full bg-white/10 px-3 py-1">🖼️ 10 frame tematik</span>
           <span className="rounded-full bg-white/10 px-3 py-1">⏱️ Hitung mundur 3/5/10 detik</span>
           <span className="rounded-full bg-white/10 px-3 py-1">🔒 Foto tidak diunggah ke server</span>
         </div>

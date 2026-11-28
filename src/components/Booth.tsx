@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import {
   FILTERS,
   FRAMES,
@@ -81,11 +80,10 @@ export default function Booth() {
   const [frame, setFrame] = useState<FrameTheme>(FRAMES[0]);
   const [timerSec, setTimerSec] = useState(3);
   const [captureMode, setCaptureMode] = useState<CaptureMode>("manual");
-  const pathname = usePathname();
-  const isBoothRoute = pathname === "/booth";
-  // Gerbang masuk (modal pemberitahuan): di rute /booth langsung tampil saat
-  // mount; di beranda tampil lewat pemicu (CTA hero / bilik masuk viewport).
-  const [showIntro, setShowIntro] = useState(isBoothRoute);
+  // Gerbang masuk (modal pemberitahuan): langsung tampil saat mount di
+  // SEMUA rute — menyambut pengunjung begitu situs dibuka, tanpa perlu
+  // klik/scroll dulu. Setelah ditutup, tidak tampil lagi pada mount ini.
+  const [showIntro, setShowIntro] = useState(true);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -102,11 +100,9 @@ export default function Booth() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const busyRef = useRef(false);
-  const sectionRef = useRef<HTMLElement | null>(null);
-  // true = gerbang masuk sudah pernah ditampilkan pada mount ini. Setelah
-  // ditampilkan (dan apalagi setelah ditutup), pemicu lain tidak boleh
-  // menampilkannya lagi — CTA cukup scroll, bilik cukup terlihat.
-  const introSettledRef = useRef(isBoothRoute);
+  // true = gerbang masuk sudah ditampilkan pada mount ini (ia tampil dari
+  // state awal). Setelah ditutup, tidak ada jalur yang menampilkannya lagi.
+  const introSettledRef = useRef(true);
 
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -188,37 +184,6 @@ export default function Booth() {
     introSettledRef.current = true;
     setShowIntro(false);
   }, []);
-
-  /**
-   * Pemicu gerbang masuk KHUSUS di beranda (di rute /booth modal sudah tampil
-   * dari state awal): (a) tombol CTA hero men-dispatch CustomEvent
-   * "jepretin:enter-booth", atau (b) section bilik pertama kali masuk
-   * viewport. Keduanya hanya bekerja sekali — dijaga introSettledRef.
-   */
-  useEffect(() => {
-    if (isBoothRoute) return;
-    const showOnce = () => {
-      if (introSettledRef.current) return;
-      introSettledRef.current = true;
-      setShowIntro(true);
-    };
-    window.addEventListener("jepretin:enter-booth", showOnce);
-    const el = sectionRef.current;
-    let observer: IntersectionObserver | null = null;
-    if (el && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) showOnce();
-        },
-        { threshold: 0.12 },
-      );
-      observer.observe(el);
-    }
-    return () => {
-      window.removeEventListener("jepretin:enter-booth", showOnce);
-      observer?.disconnect();
-    };
-  }, [isBoothRoute]);
 
   /**
    * Ambil satu frame dari video, TIDAK mirrored, filter dibakar ke gambar.
@@ -453,7 +418,7 @@ export default function Booth() {
   };
 
   return (
-    <section ref={sectionRef} id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
+    <section id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
       <div className="relative rounded-[2rem] border-4 border-yellow-300/80 bg-indigo-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur sm:p-6">
         {showIntro && (
           <div
