@@ -80,10 +80,6 @@ export default function Booth() {
   const [frame, setFrame] = useState<FrameTheme>(FRAMES[0]);
   const [timerSec, setTimerSec] = useState(3);
   const [captureMode, setCaptureMode] = useState<CaptureMode>("manual");
-  // Gerbang masuk (modal pemberitahuan): langsung tampil saat mount di
-  // SEMUA rute — menyambut pengunjung begitu situs dibuka, tanpa perlu
-  // klik/scroll dulu. Setelah ditutup, tidak tampil lagi pada mount ini.
-  const [showIntro, setShowIntro] = useState(true);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -100,9 +96,6 @@ export default function Booth() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const busyRef = useRef(false);
-  // true = gerbang masuk sudah ditampilkan pada mount ini (ia tampil dari
-  // state awal). Setelah ditutup, tidak ada jalur yang menampilkannya lagi.
-  const introSettledRef = useRef(true);
 
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -178,12 +171,6 @@ export default function Booth() {
       stopStream();
     };
   }, [startCamera, stopStream]);
-
-  /** Tutup gerbang masuk; setelah ini modal tidak tampil lagi pada mount ini. */
-  const closeIntro = useCallback(() => {
-    introSettledRef.current = true;
-    setShowIntro(false);
-  }, []);
 
   /**
    * Ambil satu frame dari video, TIDAK mirrored, filter dibakar ke gambar.
@@ -420,34 +407,6 @@ export default function Booth() {
   return (
     <section id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
       <div className="relative rounded-[2rem] border-4 border-yellow-300/80 bg-indigo-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur sm:p-6">
-        {showIntro && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Pemberitahuan sebelum masuk bilik"
-            className="no-print fixed inset-0 z-50 overflow-y-auto bg-indigo-950/80 backdrop-blur-sm"
-          >
-            <div className="flex min-h-full items-center justify-center py-6">
-              <div className="mx-4 w-full max-w-sm min-w-0 rounded-3xl border-4 border-white/70 bg-gradient-to-b from-amber-300 to-yellow-400 p-6 text-center text-indigo-950 shadow-2xl sm:p-8">
-                <p className="font-display text-3xl font-bold sm:text-4xl">
-                  🎪 Sebelum Masuk Bilik…
-                </p>
-                <ul className="mx-auto mt-5 max-w-sm space-y-3 text-left font-display text-base font-bold sm:text-lg">
-                  <li>1️⃣ Pilih strip &amp; frame favoritmu</li>
-                  <li>2️⃣ Berpose sesukamu, jangan malu-malu!</li>
-                  <li>3️⃣ Cetak foto terbaikmu, bawa pulang kenangannya</li>
-                </ul>
-                <button
-                  type="button"
-                  onClick={closeIntro}
-                  className="font-display mt-6 w-full rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-3.5 text-xl font-bold text-white shadow-[0_8px_0_rgba(0,0,0,0.3)] transition-transform hover:scale-[1.02] active:translate-y-1"
-                >
-                  Siap, Jepret! 📸
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
         <h2 className="font-display text-center text-3xl font-bold text-yellow-200 sm:text-4xl">
           Bilik Foto Jepretin
         </h2>
