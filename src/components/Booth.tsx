@@ -606,22 +606,6 @@ export default function Booth() {
               </div>
             )}
             {composeError && <p className="mt-3 text-center text-sm text-rose-300">{composeError}</p>}
-            <p className="mt-3 text-center text-xs text-indigo-300">
-              Hitung mundur:{" "}
-              {[3, 5, 10].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={sessionActive}
-                  onClick={() => setTimerSec(s)}
-                  className={`mx-1 rounded-full px-3 py-1 font-bold ${
-                    timerSec === s ? "bg-yellow-400 text-indigo-950" : "bg-white/10 text-white"
-                  } disabled:opacity-50`}
-                >
-                  {s} detik
-                </button>
-              ))}
-            </p>
           </div>
 
           {/* ===== Panel hasil / pengaturan ===== */}
@@ -778,7 +762,28 @@ export default function Booth() {
                   </div>
                 </OptionGroup>
 
-                <OptionGroup label="4 · Filter — suasana foto">
+                <OptionGroup label="4 · Hitung Mundur — jeda sebelum jepret">
+                  <div className="flex flex-wrap gap-2">
+                    {[3, 5, 10].map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        disabled={sessionActive}
+                        onClick={() => setTimerSec(s)}
+                        aria-pressed={timerSec === s}
+                        className={`rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 ${
+                          timerSec === s
+                            ? "bg-yellow-400 text-indigo-950 shadow"
+                            : "bg-white/10 text-white hover:bg-white/20"
+                        }`}
+                      >
+                        {s} detik
+                      </button>
+                    ))}
+                  </div>
+                </OptionGroup>
+
+                <OptionGroup label="5 · Filter — suasana foto">
                   <div className="-mx-1 flex w-full max-w-full gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
                     {FILTERS.map((f) => {
                       const active = filter.id === f.id;
