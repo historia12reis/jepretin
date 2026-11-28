@@ -1236,16 +1236,13 @@ function composeCanvas(
   ctx.fillText(frame.subtitle, PRINT_W / 2, 180);
   ctx.restore();
 
-  // Kaki frame: tanggal + merek
+  // Kaki frame: tanggal (terpusat di pita kaki)
   ctx.save();
   ctx.fillStyle = frame.textColor;
   ctx.textAlign = "center";
   ctx.globalAlpha = 0.95;
   ctx.font = `700 37px "Nunito", sans-serif`;
-  ctx.fillText(dateLabel, PRINT_W / 2, PRINT_H - 80);
-  ctx.font = `600 28px "Nunito", sans-serif`;
-  ctx.globalAlpha = 0.75;
-  ctx.fillText("dibuat dengan Jepretin — gratis, tanpa login", PRINT_W / 2, PRINT_H - 36);
+  ctx.fillText(dateLabel, PRINT_W / 2, PRINT_H - 65);
   ctx.restore();
 
   return canvas;
