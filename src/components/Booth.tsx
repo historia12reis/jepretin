@@ -15,6 +15,9 @@ import { composeStrip, renderFramePreview } from "@/lib/compose";
 
 type Step = "setup" | "capturing" | "composing" | "result";
 
+/** Arah kamera: "user" = kamera depan, "environment" = kamera belakang. */
+type FacingMode = "user" | "environment";
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function todayLabel(): string {
@@ -32,6 +35,20 @@ function fileStamp(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
+/** Pesan ramah Bahasa Indonesia untuk kegagalan membuka kamera. */
+function cameraErrorMessage(name: string): string {
+  if (name === "UnsupportedError") {
+    return "Maaf, browser ini tidak mendukung akses kamera. Coba pakai Chrome / Safari terbaru lewat koneksi HTTPS ya.";
+  }
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "Izin kamera ditolak. Jepretin tidak bisa menjepret tanpa kamera — izinkan akses kamera di pengaturan browser, lalu tekan tombol Coba Lagi ya.";
+  }
+  if (name === "NotFoundError" || name === "OverconstrainedError") {
+    return "Kamera tidak ditemukan di perangkat ini. Pastikan ada webcam / kamera depan yang terhubung, lalu coba lagi.";
+  }
+  return "Kamera belum bisa dibuka. Tutup aplikasi lain yang sedang memakai kamera, lalu coba lagi.";
+}
+
 export default function Booth() {
   const [step, setStep] = useState<Step>("setup");
   const [mode, setMode] = useState<ModeDef>(MODES[0]);
@@ -42,6 +59,9 @@ export default function Booth() {
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [facing, setFacing] = useState<FacingMode>("user");
+  const [switching, setSwitching] = useState(false);
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [poseIndex, setPoseIndex] = useState(0);
   const [flash, setFlash] = useState(false);
@@ -53,60 +73,86 @@ export default function Booth() {
   const streamRef = useRef<MediaStream | null>(null);
   const busyRef = useRef(false);
 
-  const startCamera = useCallback(async () => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError(
-        "Maaf, browser ini tidak mendukung akses kamera. Coba pakai Chrome / Safari terbaru lewat koneksi HTTPS ya.",
-      );
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          facingMode: "user",
-        },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => undefined);
-      }
-      setCameraError(null);
-      setCameraReady(true);
-    } catch (err) {
-      const name = err instanceof DOMException ? err.name : "";
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setCameraError(
-          "Izin kamera ditolak. Jepretin tidak bisa menjepret tanpa kamera — izinkan akses kamera di pengaturan browser, lalu tekan tombol Coba Lagi ya.",
-        );
-      } else if (name === "NotFoundError" || name === "OverconstrainedError") {
-        setCameraError(
-          "Kamera tidak ditemukan di perangkat ini. Pastikan ada webcam / kamera depan yang terhubung, lalu coba lagi.",
-        );
-      } else {
-        setCameraError(
-          "Kamera belum bisa dibuka. Tutup aplikasi lain yang sedang memakai kamera, lalu coba lagi.",
-        );
-      }
-      setCameraReady(false);
-    }
+  const stopStream = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
   }, []);
+
+  /**
+   * Buka stream kamera untuk arah `target`.
+   * Mengembalikan { error: null, actual } bila sukses — `actual` adalah
+   * facingMode yang dilaporkan track (lebih akurat daripada permintaan,
+   * mis. di laptop berkamera tunggal) — atau { error: <nama error> } bila gagal.
+   */
+  const openCamera = useCallback(
+    async (target: FacingMode): Promise<{ error: string | null; actual: FacingMode }> => {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        return { error: "UnsupportedError", actual: target };
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            // ideal (bukan exact): di perangkat berkamera tunggal browser boleh
+            // memakai kamera yang ada, jadi tidak error saat "balik kamera".
+            facingMode: { ideal: target },
+          },
+          audio: false,
+        });
+        if (streamRef.current && streamRef.current !== stream) {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => undefined);
+        }
+        const reported = stream.getVideoTracks()[0]?.getSettings().facingMode;
+        const actual: FacingMode =
+          reported === "environment" || reported === "user" ? reported : target;
+        return { error: null, actual };
+      } catch (err) {
+        return {
+          error: err instanceof DOMException ? err.name : "UnknownError",
+          actual: target,
+        };
+      }
+    },
+    [],
+  );
+
+  const startCamera = useCallback(
+    async (target: FacingMode): Promise<boolean> => {
+      const { error, actual } = await openCamera(target);
+      if (error === null) {
+        setFacing(actual);
+        setCameraError(null);
+        setCameraReady(true);
+        return true;
+      }
+      setCameraError(cameraErrorMessage(error));
+      setCameraReady(false);
+      return false;
+    },
+    [openCamera],
+  );
 
   useEffect(() => {
     // Menyalakan kamera = sinkronisasi dengan sistem eksternal (perangkat);
     // setState terjadi di callback async setelah getUserMedia selesai.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void startCamera();
+    void startCamera("user");
     return () => {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
+      stopStream();
     };
-  }, [startCamera]);
+  }, [startCamera, stopStream]);
 
-  /** Ambil satu frame dari video, TIDAK mirrored, filter dibakar ke gambar. */
+  /**
+   * Ambil satu frame dari video, TIDAK mirrored, filter dibakar ke gambar.
+   * Mirror hanya diterapkan pada preview lewat CSS (kamera depan), tidak di sini,
+   * jadi hasil jepretan selalu apa adanya dari sensor.
+   */
   const captureOne = useCallback((): string | null => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return null;
@@ -143,6 +189,7 @@ export default function Booth() {
     setPhotos([]);
     setResultUrl(null);
     setComposeError(null);
+    setCameraNotice(null);
     const taken: string[] = [];
     try {
       for (let i = 0; i < layout.poses; i++) {
@@ -194,6 +241,35 @@ export default function Booth() {
 
   const inSession = step === "capturing" || step === "composing";
 
+  /**
+   * Balik kamera depan <-> belakang. Stream lama dihentikan dulu sebelum
+   * meminta stream baru. Bila kamera tujuan gagal dibuka, otomatis kembali
+   * ke kamera sebelumnya dan beri tahu pengguna — jangan sampai layar hitam.
+   */
+  const switchCamera = async () => {
+    if (switching || inSession || !cameraReady || step === "result") return;
+    const prev = facing;
+    const next: FacingMode = prev === "user" ? "environment" : "user";
+    setSwitching(true);
+    setCameraNotice(null);
+    stopStream();
+    setCameraReady(false);
+    const ok = await startCamera(next);
+    if (!ok) {
+      const back = await startCamera(prev);
+      if (back) {
+        setCameraNotice(
+          next === "environment"
+            ? "Kamera belakang tidak tersedia di perangkat ini, jadi tetap memakai kamera depan ya."
+            : "Kamera depan tidak tersedia di perangkat ini, jadi tetap memakai kamera belakang ya.",
+        );
+      }
+      // Bila kamera sebelumnya pun gagal dibuka, pesan error dari startCamera
+      // tetap tampil di overlay panggung (perilaku error yang sudah ada).
+    }
+    setSwitching(false);
+  };
+
   return (
     <section id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
       <div className="rounded-[2rem] border-4 border-yellow-300/80 bg-indigo-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur sm:p-6">
@@ -216,12 +292,21 @@ export default function Booth() {
                 ref={videoRef}
                 playsInline
                 muted
-                className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
+                className={`absolute inset-0 h-full w-full object-cover ${
+                  facing === "user" ? "-scale-x-100" : ""
+                }`}
                 style={{ filter: filter.css }}
               />
+              {cameraReady && !cameraError && (
+                <div className="absolute top-3 left-3 rounded-full bg-black/70 px-3 py-1 text-xs font-bold text-white">
+                  {facing === "user" ? "🤳 Kamera depan" : "📷 Kamera belakang"}
+                </div>
+              )}
               {!cameraReady && !cameraError && (
                 <div className="absolute inset-0 grid place-items-center bg-black/70 px-6 text-center text-sm text-white">
-                  Menyalakan kamera… izinkan akses kamera saat browser bertanya ya.
+                  {switching
+                    ? "Mengganti kamera…"
+                    : "Menyalakan kamera… izinkan akses kamera saat browser bertanya ya."}
                 </div>
               )}
               {cameraError && (
@@ -230,7 +315,7 @@ export default function Booth() {
                     <p className="text-sm leading-relaxed text-rose-200">{cameraError}</p>
                     <button
                       type="button"
-                      onClick={() => void startCamera()}
+                      onClick={() => void startCamera(facing)}
                       className="mt-4 rounded-full bg-yellow-400 px-5 py-2 font-display text-sm font-bold text-indigo-950 transition-transform hover:scale-105"
                     >
                       Coba Lagi
@@ -272,16 +357,27 @@ export default function Booth() {
               )}
             </div>
 
-            {/* Tombol jepret */}
+            {/* Tombol jepret + balik kamera */}
             {step !== "result" ? (
-              <button
-                type="button"
-                disabled={!cameraReady || inSession}
-                onClick={() => void startSession()}
-                className="font-display mt-5 w-full rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-4 text-2xl font-bold text-white shadow-[0_10px_0_rgba(0,0,0,0.35)] transition-transform enabled:hover:scale-[1.02] enabled:active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {inSession ? "Bersiap…" : "📸 JEPRET!"}
-              </button>
+              <div className="mt-5 flex w-full max-w-full min-w-0 gap-3">
+                <button
+                  type="button"
+                  disabled={!cameraReady || inSession}
+                  onClick={() => void startSession()}
+                  className="font-display min-w-0 flex-1 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-4 text-2xl font-bold whitespace-nowrap text-white shadow-[0_10px_0_rgba(0,0,0,0.35)] transition-transform enabled:hover:scale-[1.02] enabled:active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {inSession ? "Bersiap…" : "📸 JEPRET!"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!cameraReady || inSession || switching}
+                  onClick={() => void switchCamera()}
+                  aria-label="Balik kamera depan atau belakang"
+                  className="font-display shrink-0 rounded-full bg-white/10 px-4 py-4 text-sm font-bold whitespace-nowrap text-white ring-2 ring-white/40 transition-transform enabled:hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 sm:px-5 sm:text-base"
+                >
+                  {switching ? "⏳ Beralih…" : "🔄 Balik Kamera"}
+                </button>
+              </div>
             ) : (
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <button
@@ -304,6 +400,19 @@ export default function Booth() {
                   className="font-display rounded-full bg-white/10 py-3 text-lg font-bold text-white ring-2 ring-white/40 transition-transform hover:scale-105"
                 >
                   ↺ Foto Lagi
+                </button>
+              </div>
+            )}
+            {cameraNotice && step !== "result" && (
+              <div className="mt-3 flex w-full max-w-full min-w-0 items-start gap-2 rounded-2xl bg-amber-400/15 px-4 py-2.5 text-left text-sm text-amber-200 ring-1 ring-amber-300/40">
+                <p className="min-w-0 flex-1">{cameraNotice}</p>
+                <button
+                  type="button"
+                  onClick={() => setCameraNotice(null)}
+                  aria-label="Tutup pemberitahuan"
+                  className="shrink-0 font-bold text-amber-200/80 transition-colors hover:text-amber-100"
+                >
+                  ✕
                 </button>
               </div>
             )}
