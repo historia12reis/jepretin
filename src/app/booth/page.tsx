@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Booth from "@/components/Booth";
+import SupportCard from "@/components/SupportCard";
 import { BulbRow, Marquee } from "@/components/CarnivalHero";
 
 export const metadata = {
@@ -25,6 +26,7 @@ export default function BoothPage() {
       <div className="pt-10">
         <Booth />
       </div>
+      <SupportCard />
     </main>
   );
 }

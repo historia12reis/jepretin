@@ -583,6 +583,18 @@ export default function Booth() {
                 </button>
               </div>
             )}
+            {step === "result" && (
+              <p className="mt-4 text-center">
+                <a
+                  href="https://saweria.co/berbagiKebaikan12"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-bold text-amber-300 underline-offset-4 transition-colors hover:text-amber-200 hover:underline"
+                >
+                  ☕ Suka Jepretin? Traktir kopi via Saweria 💛
+                </a>
+              </p>
+            )}
             {step === "waiting" && (
               <button
                 type="button"
