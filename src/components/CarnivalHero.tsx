@@ -1,3 +1,5 @@
+"use client";
+
 const BULB_COLORS = ["#facc15", "#f472b6", "#38bdf8", "#4ade80", "#fb923c"];
 
 export function BulbRow({ count = 24 }: { count?: number }) {
@@ -81,6 +83,12 @@ export default function CarnivalHero() {
         </p>
         <a
           href="#booth"
+          onClick={() => {
+            // Tetap scroll ke #booth (perilaku anchor bawaan), sekaligus beri
+            // tahu Booth untuk menampilkan gerbang masuk. Booth yang menjaga
+            // agar modal hanya tampil sekali per mount.
+            window.dispatchEvent(new CustomEvent("jepretin:enter-booth"));
+          }}
           className="font-display mt-7 inline-block max-w-full rounded-full bg-gradient-to-r from-yellow-300 to-orange-400 px-6 py-4 text-xl font-extrabold text-indigo-950 shadow-[0_10px_0_rgba(0,0,0,0.4)] transition-transform hover:scale-105 active:translate-y-1 sm:px-8 sm:text-2xl"
         >
           🎪 Masuk Bilik Foto — Gratis!

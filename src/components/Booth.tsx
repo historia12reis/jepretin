@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   FILTERS,
   FRAMES,
@@ -80,7 +81,11 @@ export default function Booth() {
   const [frame, setFrame] = useState<FrameTheme>(FRAMES[0]);
   const [timerSec, setTimerSec] = useState(3);
   const [captureMode, setCaptureMode] = useState<CaptureMode>("manual");
-  const [showIntro, setShowIntro] = useState(true);
+  const pathname = usePathname();
+  const isBoothRoute = pathname === "/booth";
+  // Gerbang masuk (modal pemberitahuan): di rute /booth langsung tampil saat
+  // mount; di beranda tampil lewat pemicu (CTA hero / bilik masuk viewport).
+  const [showIntro, setShowIntro] = useState(isBoothRoute);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -97,6 +102,11 @@ export default function Booth() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const busyRef = useRef(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  // true = gerbang masuk sudah pernah ditampilkan pada mount ini. Setelah
+  // ditampilkan (dan apalagi setelah ditutup), pemicu lain tidak boleh
+  // menampilkannya lagi — CTA cukup scroll, bilik cukup terlihat.
+  const introSettledRef = useRef(isBoothRoute);
 
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -172,6 +182,43 @@ export default function Booth() {
       stopStream();
     };
   }, [startCamera, stopStream]);
+
+  /** Tutup gerbang masuk; setelah ini modal tidak tampil lagi pada mount ini. */
+  const closeIntro = useCallback(() => {
+    introSettledRef.current = true;
+    setShowIntro(false);
+  }, []);
+
+  /**
+   * Pemicu gerbang masuk KHUSUS di beranda (di rute /booth modal sudah tampil
+   * dari state awal): (a) tombol CTA hero men-dispatch CustomEvent
+   * "jepretin:enter-booth", atau (b) section bilik pertama kali masuk
+   * viewport. Keduanya hanya bekerja sekali — dijaga introSettledRef.
+   */
+  useEffect(() => {
+    if (isBoothRoute) return;
+    const showOnce = () => {
+      if (introSettledRef.current) return;
+      introSettledRef.current = true;
+      setShowIntro(true);
+    };
+    window.addEventListener("jepretin:enter-booth", showOnce);
+    const el = sectionRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) showOnce();
+        },
+        { threshold: 0.12 },
+      );
+      observer.observe(el);
+    }
+    return () => {
+      window.removeEventListener("jepretin:enter-booth", showOnce);
+      observer?.disconnect();
+    };
+  }, [isBoothRoute]);
 
   /**
    * Ambil satu frame dari video, TIDAK mirrored, filter dibakar ke gambar.
@@ -406,16 +453,17 @@ export default function Booth() {
   };
 
   return (
-    <section id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
+    <section ref={sectionRef} id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
       <div className="relative rounded-[2rem] border-4 border-yellow-300/80 bg-indigo-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur sm:p-6">
         {showIntro && (
           <div
             role="dialog"
+            aria-modal="true"
             aria-label="Pemberitahuan sebelum masuk bilik"
-            className="no-print absolute inset-0 z-20 overflow-y-auto rounded-[2rem] bg-indigo-950/90 backdrop-blur-sm"
+            className="no-print fixed inset-0 z-50 overflow-y-auto bg-indigo-950/80 backdrop-blur-sm"
           >
-            <div className="flex min-h-full items-center justify-center p-4">
-              <div className="w-full max-w-md min-w-0 rounded-3xl border-4 border-white/70 bg-gradient-to-b from-amber-300 to-yellow-400 p-6 text-center text-indigo-950 shadow-2xl sm:p-8">
+            <div className="flex min-h-full items-center justify-center py-6">
+              <div className="mx-4 w-full max-w-sm min-w-0 rounded-3xl border-4 border-white/70 bg-gradient-to-b from-amber-300 to-yellow-400 p-6 text-center text-indigo-950 shadow-2xl sm:p-8">
                 <p className="font-display text-3xl font-bold sm:text-4xl">
                   🎪 Sebelum Masuk Bilik…
                 </p>
@@ -426,7 +474,7 @@ export default function Booth() {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => setShowIntro(false)}
+                  onClick={closeIntro}
                   className="font-display mt-6 w-full rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-3.5 text-xl font-bold text-white shadow-[0_8px_0_rgba(0,0,0,0.3)] transition-transform hover:scale-[1.02] active:translate-y-1"
                 >
                   Siap, Jepret! 📸
