@@ -11,7 +11,7 @@ import {
   type LayoutDef,
   type ModeDef,
 } from "@/lib/frames";
-import { composeStrip } from "@/lib/compose";
+import { composeStrip, renderFramePreview } from "@/lib/compose";
 
 type Step = "setup" | "capturing" | "composing" | "result";
 
@@ -370,67 +370,79 @@ export default function Booth() {
                 </OptionGroup>
 
                 <OptionGroup label="3 · Filter — suasana foto">
-                  <div className="flex flex-wrap gap-2">
-                    {FILTERS.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        disabled={inSession}
-                        onClick={() => setFilter(f)}
-                        className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                          filter.id === f.id
-                            ? "bg-pink-500 text-white"
-                            : "bg-white/10 text-indigo-100 hover:bg-white/20"
-                        } disabled:opacity-50`}
-                      >
-                        {f.name}
-                      </button>
-                    ))}
+                  <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
+                    {FILTERS.map((f) => {
+                      const active = filter.id === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          disabled={inSession}
+                          onClick={() => setFilter(f)}
+                          aria-pressed={active}
+                          className={`relative w-[92px] shrink-0 overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
+                            active
+                              ? "scale-[1.04] ring-4 ring-pink-400"
+                              : "ring-1 ring-white/25 hover:ring-2 hover:ring-white/60"
+                          }`}
+                        >
+                          <span className="block h-[68px] overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src="/filter-sample.svg"
+                              alt=""
+                              aria-hidden
+                              draggable={false}
+                              className="h-full w-full object-cover"
+                              style={{ filter: f.css }}
+                            />
+                          </span>
+                          <span
+                            className={`font-display block px-1 py-1.5 text-center text-[11px] leading-tight font-bold ${
+                              active ? "bg-pink-500 text-white" : "text-indigo-100"
+                            }`}
+                          >
+                            {f.name}
+                          </span>
+                          {active && (
+                            <span className="absolute top-1.5 right-1.5 grid h-5 w-5 place-items-center rounded-full bg-pink-500 text-[11px] font-bold text-white shadow">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </OptionGroup>
 
                 <OptionGroup label="4 · Frame — pilih tema bingkai">
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-                    {FRAMES.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        disabled={inSession}
-                        onClick={() => setFrame(f)}
-                        className={`overflow-hidden rounded-xl text-left ring-offset-2 transition disabled:opacity-50 ${
-                          frame.id === f.id ? "ring-4 ring-yellow-300" : "ring-1 ring-white/20 hover:ring-2 hover:ring-white/60"
-                        }`}
-                      >
-                        <span
-                          className="flex h-16 flex-col items-center justify-center px-1"
-                          style={{ background: `linear-gradient(160deg, ${f.bg[0]}, ${f.bg[1]})` }}
+                  <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                    {FRAMES.map((f) => {
+                      const active = frame.id === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          disabled={inSession}
+                          onClick={() => setFrame(f)}
+                          aria-pressed={active}
+                          className={`overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
+                            active
+                              ? "scale-[1.03] ring-4 ring-yellow-300"
+                              : "ring-1 ring-white/25 hover:ring-2 hover:ring-white/60"
+                          }`}
                         >
-                          <span className="text-base" aria-hidden>
-                            {f.decor.includes("balloons")
-                              ? "🎈"
-                              : f.decor.includes("hearts")
-                                ? "💖"
-                                : f.decor.includes("film")
-                                  ? "🎞️"
-                                  : f.decor.includes("snow")
-                                    ? "🎄"
-                                    : f.decor.includes("neon")
-                                      ? "🌃"
-                                      : f.decor.includes("minimal")
-                                        ? "🤍"
-                                        : f.decor.includes("flowers")
-                                          ? "💐"
-                                          : "🎪"}
-                          </span>
+                          <FramePreview frame={f} />
                           <span
-                            className="font-display text-[11px] leading-tight font-bold"
-                            style={{ color: f.textColor, fontFamily: `${f.titleFont}, sans-serif` }}
+                            className={`font-display block px-1 py-1.5 text-center text-[11px] leading-tight font-bold ${
+                              active ? "bg-yellow-400 text-indigo-950" : "text-indigo-100"
+                            }`}
                           >
                             {f.name}
                           </span>
-                        </span>
-                      </button>
-                    ))}
+                        </button>
+                      );
+                    })}
                   </div>
                 </OptionGroup>
               </div>
@@ -447,6 +459,38 @@ export default function Booth() {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Miniatur strip asli untuk galeri pilihan frame: digambar sekali saat mount
+ * memakai jalur compositing yang sama dengan hasil akhir (compose.ts),
+ * dengan foto dummy prosedural sebagai isi slot.
+ */
+function FramePreview({ frame }: { frame: FrameTheme }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    void (async () => {
+      try {
+        await renderFramePreview(cv, frame);
+      } catch {
+        /* miniatur gagal digambar: kartu tetap tampil dengan nama frame */
+      }
+    })();
+  }, [frame]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={240}
+      height={360}
+      aria-hidden
+      className="block aspect-[2/3] w-full"
+      style={{ background: `linear-gradient(160deg, ${frame.bg[0]}, ${frame.bg[1]})` }}
+    />
   );
 }
 

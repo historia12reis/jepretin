@@ -8,7 +8,15 @@ export type DecorKind =
   | "film"
   | "snow"
   | "neon"
-  | "minimal";
+  | "minimal"
+  | "confetti"
+  | "sparkles"
+  | "clouds"
+  | "trees"
+  | "halftone"
+  | "starburst"
+  | "speech"
+  | "space";
 
 export interface FrameTheme {
   id: string;
@@ -37,7 +45,7 @@ export const FRAMES: FrameTheme[] = [
     accent2: "#ec4899",
     textColor: "#fef9c3",
     slotBorder: "#facc15",
-    decor: ["lights", "bunting", "stars"],
+    decor: ["lights", "bunting", "stars", "confetti"],
     titleFont: '"Baloo 2"',
   },
   {
@@ -50,7 +58,7 @@ export const FRAMES: FrameTheme[] = [
     accent2: "#60a5fa",
     textColor: "#9d174d",
     slotBorder: "#ffffff",
-    decor: ["balloons", "stars"],
+    decor: ["balloons", "stars", "confetti", "clouds"],
     titleFont: '"Fredoka"',
   },
   {
@@ -63,7 +71,7 @@ export const FRAMES: FrameTheme[] = [
     accent2: "#fb7185",
     textColor: "#881337",
     slotBorder: "#fecdd3",
-    decor: ["hearts", "flowers"],
+    decor: ["hearts", "flowers", "sparkles"],
     titleFont: '"Dancing Script"',
   },
   {
@@ -76,7 +84,7 @@ export const FRAMES: FrameTheme[] = [
     accent2: "#d4af37",
     textColor: "#78350f",
     slotBorder: "#d4af37",
-    decor: ["flowers", "minimal"],
+    decor: ["flowers", "minimal", "sparkles"],
     titleFont: '"Playfair Display"',
   },
   {
@@ -115,8 +123,34 @@ export const FRAMES: FrameTheme[] = [
     accent2: "#f8fafc",
     textColor: "#fefce8",
     slotBorder: "#facc15",
-    decor: ["snow", "lights", "stars"],
+    decor: ["snow", "lights", "stars", "trees"],
     titleFont: '"Baloo 2"',
+  },
+  {
+    id: "komik-pop",
+    name: "Komik Pop",
+    title: "KOMIK POP!",
+    subtitle: "Komik Pop • Pop Art Seru",
+    bg: ["#fde047", "#f97316"],
+    accent: "#ef4444",
+    accent2: "#2563eb",
+    textColor: "#111827",
+    slotBorder: "#111827",
+    decor: ["halftone", "starburst", "speech", "confetti"],
+    titleFont: '"Baloo 2"',
+  },
+  {
+    id: "antariksa",
+    name: "Antariksa",
+    title: "ANTARIKSA",
+    subtitle: "Antariksa • Petualangan Galaksi",
+    bg: ["#2e1065", "#020617"],
+    accent: "#22d3ee",
+    accent2: "#a3e635",
+    textColor: "#ecfeff",
+    slotBorder: "#22d3ee",
+    decor: ["space", "stars", "sparkles"],
+    titleFont: '"Bebas Neue"',
   },
   {
     id: "minimal-putih",
