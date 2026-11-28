@@ -92,6 +92,7 @@ export default function Booth() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [composeError, setComposeError] = useState<string | null>(null);
+  const [recomposing, setRecomposing] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -314,6 +315,31 @@ export default function Booth() {
   };
 
   /**
+   * Ganti frame dari galeri di LAYAR HASIL: pose-pose yang sudah dijepret
+   * tetap disimpan di state `photos`, jadi strip langsung disusun ulang
+   * dengan frame baru tanpa menjepret ulang. Unduh/cetak otomatis memakai
+   * resultUrl terbaru. Di luar layar hasil fungsi ini hanya mengganti
+   * pilihan frame (dipakai compose berikutnya).
+   */
+  const changeFrame = async (f: FrameTheme) => {
+    if (f.id === frame.id || busyRef.current) return;
+    setFrame(f);
+    if (step !== "result" || photos.length === 0) return;
+    busyRef.current = true;
+    setRecomposing(true);
+    setComposeError(null);
+    try {
+      const url = await composeStrip(photos, f, layout, todayLabel());
+      setResultUrl(url);
+    } catch {
+      setComposeError("Waduh, ganti frame barusan gagal. Klik frame-nya sekali lagi ya.");
+    } finally {
+      busyRef.current = false;
+      setRecomposing(false);
+    }
+  };
+
+  /**
    * Jepret ulang SATU pose dari layar review: hitung mundur yang sama,
    * satu jepretan, lalu foto pada indeks itu saja yang diganti dan
    * pengguna kembali ke layar review. Pose lain tidak disentuh.
@@ -411,8 +437,9 @@ export default function Booth() {
           Bilik Foto Jepretin
         </h2>
         <p className="mt-1 text-center text-sm text-indigo-200">
-          Atur mode, layout, filter &amp; frame — lalu jepret! Semua diproses di browser kamu, foto
-          tidak diunggah ke mana pun.
+          Atur mode, layout &amp; filter — lalu jepret! Frame dipilih setelah foto jadi, dan bisa
+          diganti-ganti sesuka hati. Semua diproses di browser kamu, foto tidak diunggah ke mana
+          pun.
         </p>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
@@ -609,12 +636,53 @@ export default function Booth() {
                   src={resultUrl}
                   alt="Hasil strip foto Jepretin"
                   onClick={downloadResult}
-                  className="mx-auto mt-4 h-auto max-h-[560px] w-auto max-w-full cursor-pointer rounded-xl shadow-2xl ring-4 ring-white/20 transition-transform hover:scale-[1.01]"
+                  className={`mx-auto mt-4 h-auto max-h-[560px] w-auto max-w-full cursor-pointer rounded-xl shadow-2xl ring-4 ring-white/20 transition hover:scale-[1.01] ${
+                    recomposing ? "opacity-60" : ""
+                  }`}
                   title="Klik untuk mengunduh"
                 />
                 <p className="mt-3 text-xs text-indigo-300">
                   Ukuran cetak 1200 × 1800 px (4 × 6 inci). Tombol Cetak memakai ukuran kertas 4R.
                 </p>
+
+                {/* Galeri frame: hanya di layar hasil — klik frame lain dan
+                    strip langsung disusun ulang dari pose yang sama. */}
+                <div className="mt-6 text-left">
+                  <p className="font-display text-lg font-bold text-yellow-200">🎨 Ganti Frame</p>
+                  <p className="mt-0.5 text-xs text-indigo-200">
+                    {recomposing
+                      ? "⏳ Menyusun ulang dengan frame baru…"
+                      : "Klik frame lain — hasil fotomu langsung berubah, tidak perlu jepret ulang."}
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5">
+                    {FRAMES.map((f) => {
+                      const active = frame.id === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          disabled={recomposing}
+                          onClick={() => void changeFrame(f)}
+                          aria-pressed={active}
+                          className={`min-w-0 overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
+                            active
+                              ? "scale-[1.03] ring-4 ring-yellow-300"
+                              : "ring-1 ring-white/25 hover:ring-2 hover:ring-white/60"
+                          }`}
+                        >
+                          <FramePreview frame={f} />
+                          <span
+                            className={`font-display block px-1 py-1.5 text-center text-[11px] leading-tight font-bold ${
+                              active ? "bg-yellow-400 text-indigo-950" : "text-indigo-100"
+                            }`}
+                          >
+                            {f.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             ) : inReview ? (
               <div className="w-full max-w-full min-w-0 space-y-4">
@@ -750,37 +818,6 @@ export default function Booth() {
                               ✓
                             </span>
                           )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </OptionGroup>
-
-                <OptionGroup label="5 · Frame — pilih tema bingkai">
-                  <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-                    {FRAMES.map((f) => {
-                      const active = frame.id === f.id;
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          disabled={sessionActive}
-                          onClick={() => setFrame(f)}
-                          aria-pressed={active}
-                          className={`min-w-0 overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
-                            active
-                              ? "scale-[1.03] ring-4 ring-yellow-300"
-                              : "ring-1 ring-white/25 hover:ring-2 hover:ring-white/60"
-                          }`}
-                        >
-                          <FramePreview frame={f} />
-                          <span
-                            className={`font-display block px-1 py-1.5 text-center text-[11px] leading-tight font-bold ${
-                              active ? "bg-yellow-400 text-indigo-950" : "text-indigo-100"
-                            }`}
-                          >
-                            {f.name}
-                          </span>
                         </button>
                       );
                     })}
