@@ -398,8 +398,8 @@ export default function Booth() {
                       : `Pose ${poseIndex + 1} dari ${layout.poses}`}
                 </div>
               )}
-              {/* strip mini progres pose */}
-              {photos.length > 0 && step !== "result" && (
+              {/* strip mini progres pose (disembunyikan di layar review: pose sudah tampil besar di panel tinjau) */}
+              {photos.length > 0 && step !== "result" && step !== "review" && (
                 <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2">
                   {photos.map((p, i) => (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -416,12 +416,12 @@ export default function Booth() {
 
             {/* Tombol jepret + balik kamera */}
             {step !== "result" ? (
-              <div className="mt-5 flex w-full max-w-full min-w-0 gap-3">
+              <div className="mt-5 flex w-full max-w-full min-w-0 flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
                   disabled={inSession || (step !== "review" && !cameraReady)}
                   onClick={() => void (step === "review" ? composeNow() : startSession())}
-                  className="font-display min-w-0 flex-1 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-4 text-2xl font-bold whitespace-nowrap text-white shadow-[0_10px_0_rgba(0,0,0,0.35)] transition-transform enabled:hover:scale-[1.02] enabled:active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="font-display min-w-0 flex-1 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-4 text-xl font-bold whitespace-nowrap text-white shadow-[0_10px_0_rgba(0,0,0,0.35)] transition-transform enabled:hover:scale-[1.02] enabled:active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl"
                 >
                   {step === "review"
                     ? "✨ Susun Strip Foto"
@@ -434,7 +434,7 @@ export default function Booth() {
                   disabled={!cameraReady || inSession || switching}
                   onClick={() => void switchCamera()}
                   aria-label="Balik kamera depan atau belakang"
-                  className="font-display shrink-0 rounded-full bg-white/10 px-4 py-4 text-sm font-bold whitespace-nowrap text-white ring-2 ring-white/40 transition-transform enabled:hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 sm:px-5 sm:text-base"
+                  className="font-display shrink-0 rounded-full bg-white/10 px-4 py-3 text-sm font-bold whitespace-nowrap text-white ring-2 ring-white/40 transition-transform enabled:hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 sm:px-5 sm:py-4 sm:text-base"
                 >
                   {switching ? "⏳ Beralih…" : "🔄 Balik Kamera"}
                 </button>
