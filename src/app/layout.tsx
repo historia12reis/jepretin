@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Baloo_2,
   Bebas_Neue,
@@ -26,6 +26,11 @@ const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"] });
 const dancing = Dancing_Script({ subsets: ["latin"], weight: ["600", "700"] });
 const playfair = Playfair_Display({ subsets: ["latin"], weight: ["600", "700", "800"] });
 const bebas = Bebas_Neue({ subsets: ["latin"], weight: ["400"] });
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   title: "Jepretin — Photo Booth Online Gratis, Tanpa Login",

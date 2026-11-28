@@ -15,6 +15,21 @@ body {
   color: #f5f3ff;
 }
 
+/* Jaring pengaman: halaman tidak boleh bisa digeser horizontal.
+   `clip` (bukan `hidden`) supaya position: sticky tetap bekerja. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Media tidak boleh lebih lebar dari wadahnya */
+img,
+canvas,
+svg,
+video {
+  max-width: 100%;
+}
+
 /* ===== Marquee teks berjalan ===== */
 @keyframes marquee-scroll {
   from {

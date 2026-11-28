@@ -67,10 +67,10 @@ export default function CarnivalHero() {
       <BulbRow />
       <div className="mx-auto max-w-4xl px-4 pt-4 pb-10 text-center">
         <Bunting className="mx-auto mb-2 h-10 max-w-2xl" />
-        <p className="font-display text-sm font-bold tracking-[0.35em] text-teal-300 uppercase">
+        <p className="font-display text-[11px] font-bold tracking-[0.22em] text-teal-300 uppercase sm:text-sm sm:tracking-[0.35em]">
           Selamat datang di pasar malam digital
         </p>
-        <h1 className="font-display mt-2 text-6xl leading-none font-extrabold tracking-tight sm:text-8xl">
+        <h1 className="font-display mt-2 text-[clamp(2.9rem,13.5vw,4.5rem)] leading-none font-extrabold tracking-tight sm:text-8xl">
           <span className="text-yellow-300 drop-shadow-[0_5px_0_rgba(190,24,93,0.9)]">JEPRET</span>
           <span className="text-pink-400 drop-shadow-[0_5px_0_rgba(30,27,75,0.9)]">IN</span>
           <span className="text-teal-300">!</span>
@@ -81,7 +81,7 @@ export default function CarnivalHero() {
         </p>
         <a
           href="#booth"
-          className="font-display mt-7 inline-block rounded-full bg-gradient-to-r from-yellow-300 to-orange-400 px-8 py-4 text-2xl font-extrabold text-indigo-950 shadow-[0_10px_0_rgba(0,0,0,0.4)] transition-transform hover:scale-105 active:translate-y-1"
+          className="font-display mt-7 inline-block max-w-full rounded-full bg-gradient-to-r from-yellow-300 to-orange-400 px-6 py-4 text-xl font-extrabold text-indigo-950 shadow-[0_10px_0_rgba(0,0,0,0.4)] transition-transform hover:scale-105 active:translate-y-1 sm:px-8 sm:text-2xl"
         >
           🎪 Masuk Bilik Foto — Gratis!
         </a>

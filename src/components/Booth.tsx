@@ -207,16 +207,16 @@ export default function Booth() {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.25fr_1fr]">
           {/* ===== Panggung kamera ===== */}
-          <div>
+          <div className="w-full max-w-full min-w-0">
             <div
-              className="relative overflow-hidden rounded-3xl border-4 bg-black"
+              className="relative mx-auto w-full max-w-[620px] overflow-hidden rounded-3xl border-4 bg-black lg:max-w-full"
               style={{ borderColor: frame.accent, aspectRatio: `${mode.aspectW} / ${mode.aspectH}` }}
             >
               <video
                 ref={videoRef}
                 playsInline
                 muted
-                className="h-full w-full -scale-x-100 object-cover"
+                className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
                 style={{ filter: filter.css }}
               />
               {!cameraReady && !cameraError && (
@@ -242,7 +242,7 @@ export default function Booth() {
                 <div className="pointer-events-none absolute inset-0 grid place-items-center">
                   <span
                     key={countdown}
-                    className="count-pop font-display text-[7rem] leading-none font-bold text-white drop-shadow-[0_6px_0_rgba(0,0,0,0.45)] sm:text-[9rem]"
+                    className="count-pop font-display text-[5.5rem] leading-none font-bold text-white drop-shadow-[0_6px_0_rgba(0,0,0,0.45)] sm:text-[9rem]"
                   >
                     {countdown}
                   </span>
@@ -327,7 +327,7 @@ export default function Booth() {
           </div>
 
           {/* ===== Panel hasil / pengaturan ===== */}
-          <div>
+          <div className="w-full max-w-full min-w-0">
             {step === "result" && resultUrl ? (
               <div className="text-center">
                 <p className="font-display text-xl font-bold text-yellow-200">
@@ -338,7 +338,7 @@ export default function Booth() {
                   src={resultUrl}
                   alt="Hasil strip foto Jepretin"
                   onClick={downloadResult}
-                  className="mx-auto mt-4 max-h-[560px] w-auto cursor-pointer rounded-xl shadow-2xl ring-4 ring-white/20 transition-transform hover:scale-[1.01]"
+                  className="mx-auto mt-4 h-auto max-h-[560px] w-auto max-w-full cursor-pointer rounded-xl shadow-2xl ring-4 ring-white/20 transition-transform hover:scale-[1.01]"
                   title="Klik untuk mengunduh"
                 />
                 <p className="mt-3 text-xs text-indigo-300">
@@ -370,7 +370,7 @@ export default function Booth() {
                 </OptionGroup>
 
                 <OptionGroup label="3 · Filter — suasana foto">
-                  <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
+                  <div className="-mx-1 flex w-full max-w-full gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
                     {FILTERS.map((f) => {
                       const active = filter.id === f.id;
                       return (
@@ -426,7 +426,7 @@ export default function Booth() {
                           disabled={inSession}
                           onClick={() => setFrame(f)}
                           aria-pressed={active}
-                          className={`overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
+                          className={`min-w-0 overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
                             active
                               ? "scale-[1.03] ring-4 ring-yellow-300"
                               : "ring-1 ring-white/25 hover:ring-2 hover:ring-white/60"
@@ -488,7 +488,7 @@ function FramePreview({ frame }: { frame: FrameTheme }) {
       width={240}
       height={360}
       aria-hidden
-      className="block aspect-[2/3] w-full"
+      className="block aspect-[2/3] h-auto w-full"
       style={{ background: `linear-gradient(160deg, ${frame.bg[0]}, ${frame.bg[1]})` }}
     />
   );
@@ -496,8 +496,8 @@ function FramePreview({ frame }: { frame: FrameTheme }) {
 
 function OptionGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <fieldset>
-      <legend className="font-display mb-2 text-sm font-bold tracking-wide text-yellow-200 uppercase">
+    <fieldset className="max-w-full min-w-0">
+      <legend className="font-display mb-2 max-w-full text-sm font-bold tracking-wide text-yellow-200 uppercase">
         {label}
       </legend>
       {children}
@@ -521,7 +521,7 @@ function Choice({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`rounded-2xl px-3 py-2.5 text-left transition disabled:opacity-50 ${
+      className={`min-w-0 rounded-2xl px-3 py-2.5 text-left break-words transition disabled:opacity-50 ${
         active
           ? "bg-yellow-400 text-indigo-950 shadow"
           : "bg-white/10 text-indigo-50 hover:bg-white/20"
