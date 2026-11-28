@@ -13,10 +13,33 @@ import {
 } from "@/lib/frames";
 import { composeStrip, renderFramePreview } from "@/lib/compose";
 
-type Step = "setup" | "capturing" | "review" | "retaking" | "composing" | "result";
+type Step =
+  | "setup"
+  | "capturing"
+  | "waiting"
+  | "review"
+  | "retaking"
+  | "composing"
+  | "result";
 
 /** Arah kamera: "user" = kamera depan, "environment" = kamera belakang. */
 type FacingMode = "user" | "environment";
+
+/** Cara jepret: "manual" = tekan tombol untuk tiap pose, "auto" = pose beruntun otomatis. */
+type CaptureMode = "manual" | "auto";
+
+const CAPTURE_MODES: { id: CaptureMode; name: string; desc: string }[] = [
+  {
+    id: "manual",
+    name: "Manual",
+    desc: "Tekan tombol untuk tiap pose — santai, atur gaya dulu",
+  },
+  {
+    id: "auto",
+    name: "Otomatis",
+    desc: "Pose beruntun dengan jeda, seperti sekarang",
+  },
+];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,6 +79,8 @@ export default function Booth() {
   const [filter, setFilter] = useState<FilterDef>(FILTERS[0]);
   const [frame, setFrame] = useState<FrameTheme>(FRAMES[0]);
   const [timerSec, setTimerSec] = useState(3);
+  const [captureMode, setCaptureMode] = useState<CaptureMode>("manual");
+  const [showIntro, setShowIntro] = useState(true);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -182,27 +207,78 @@ export default function Booth() {
     return c.toDataURL("image/png");
   }, [filter, mode]);
 
-  const startSession = async () => {
+  /**
+   * Jepret SATU pose pada indeks `index`: hitung mundur selama timerSec,
+   * flash, lalu ambil gambarnya. Mengembalikan data URL jepretan
+   * (atau null bila gambar belum siap diambil).
+   */
+  const shootPose = async (index: number): Promise<string | null> => {
+    setPoseIndex(index);
+    for (let t = timerSec; t >= 1; t--) {
+      setCountdown(t);
+      await sleep(1000);
+    }
+    setCountdown(null);
+    setFlash(true);
+    const shot = captureOne();
+    await sleep(160);
+    setFlash(false);
+    return shot;
+  };
+
+  /**
+   * Mode manual: jepret pose berikutnya dari daftar `current`, lalu berhenti
+   * menunggu (step "waiting") — atau masuk review bila itu pose terakhir.
+   * busyRef hanya terkunci selama hitung mundur + jepretan berlangsung,
+   * BUKAN selama menunggu, jadi Balik Kamera tetap bisa dipakai saat menunggu.
+   */
+  const captureNextPose = async (current: string[]) => {
     if (busyRef.current || !cameraReady) return;
     busyRef.current = true;
     setStep("capturing");
+    setComposeError(null);
+    try {
+      const shot = await shootPose(current.length);
+      const taken = shot ? [...current, shot] : [...current];
+      setPhotos(taken);
+      setStep(taken.length >= layout.poses ? "review" : "waiting");
+    } catch {
+      setComposeError("Waduh, jepretan barusan gagal. Coba lagi ya.");
+      setStep(current.length > 0 ? "waiting" : "setup");
+    } finally {
+      busyRef.current = false;
+      setCountdown(null);
+    }
+  };
+
+  /** Batalkan sesi manual di tengah jalan: buang pose yang sudah diambil. */
+  const cancelSession = () => {
+    if (busyRef.current) return;
+    setPhotos([]);
+    setResultUrl(null);
+    setPoseIndex(0);
+    setStep("setup");
+  };
+
+  const startSession = async () => {
+    if (busyRef.current || !cameraReady) return;
     setPhotos([]);
     setResultUrl(null);
     setComposeError(null);
     setCameraNotice(null);
+    if (captureMode === "manual") {
+      // Mode manual: jepret pose pertama, lalu berhenti menunggu pengguna
+      // menekan tombol lagi untuk pose berikutnya (di captureNextPose).
+      await captureNextPose([]);
+      return;
+    }
+    // Mode otomatis: semua pose beruntun dengan jeda singkat antar pose.
+    busyRef.current = true;
+    setStep("capturing");
     const taken: string[] = [];
     try {
       for (let i = 0; i < layout.poses; i++) {
-        setPoseIndex(i);
-        for (let t = timerSec; t >= 1; t--) {
-          setCountdown(t);
-          await sleep(1000);
-        }
-        setCountdown(null);
-        setFlash(true);
-        const shot = captureOne();
-        await sleep(160);
-        setFlash(false);
+        const shot = await shootPose(i);
         if (shot) {
           taken.push(shot);
           setPhotos([...taken]);
@@ -294,6 +370,10 @@ export default function Booth() {
   };
 
   const inSession = step === "capturing" || step === "composing" || step === "retaking";
+  // Sesi dianggap berjalan juga saat menunggu jepretan manual berikutnya:
+  // pengaturan tetap terkunci selama sesi, tapi tombol jepret & balik kamera
+  // tetap aktif karena tidak ada proses yang sedang berjalan saat menunggu.
+  const sessionActive = inSession || step === "waiting";
   const inReview = step === "review" || step === "retaking";
 
   /**
@@ -327,7 +407,34 @@ export default function Booth() {
 
   return (
     <section id="booth" className="no-print mx-auto w-full max-w-6xl px-4 pb-24">
-      <div className="rounded-[2rem] border-4 border-yellow-300/80 bg-indigo-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur sm:p-6">
+      <div className="relative rounded-[2rem] border-4 border-yellow-300/80 bg-indigo-950/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur sm:p-6">
+        {showIntro && (
+          <div
+            role="dialog"
+            aria-label="Pemberitahuan sebelum masuk bilik"
+            className="no-print absolute inset-0 z-20 overflow-y-auto rounded-[2rem] bg-indigo-950/90 backdrop-blur-sm"
+          >
+            <div className="flex min-h-full items-center justify-center p-4">
+              <div className="w-full max-w-md min-w-0 rounded-3xl border-4 border-white/70 bg-gradient-to-b from-amber-300 to-yellow-400 p-6 text-center text-indigo-950 shadow-2xl sm:p-8">
+                <p className="font-display text-3xl font-bold sm:text-4xl">
+                  🎪 Sebelum Masuk Bilik…
+                </p>
+                <ul className="mx-auto mt-5 max-w-sm space-y-3 text-left font-display text-base font-bold sm:text-lg">
+                  <li>1️⃣ Pilih strip &amp; frame favoritmu</li>
+                  <li>2️⃣ Berpose sesukamu, jangan malu-malu!</li>
+                  <li>3️⃣ Cetak foto terbaikmu, bawa pulang kenangannya</li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => setShowIntro(false)}
+                  className="font-display mt-6 w-full rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-3.5 text-xl font-bold text-white shadow-[0_8px_0_rgba(0,0,0,0.3)] transition-transform hover:scale-[1.02] active:translate-y-1"
+                >
+                  Siap, Jepret! 📸
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <h2 className="font-display text-center text-3xl font-bold text-yellow-200 sm:text-4xl">
           Bilik Foto Jepretin
         </h2>
@@ -398,6 +505,11 @@ export default function Booth() {
                       : `Pose ${poseIndex + 1} dari ${layout.poses}`}
                 </div>
               )}
+              {step === "waiting" && (
+                <div className="absolute top-3 left-1/2 w-max max-w-[92%] -translate-x-1/2 rounded-full bg-black/70 px-4 py-1 text-center font-display text-sm font-bold text-yellow-200">
+                  Pose {photos.length} selesai — siap pose {photos.length + 1}?
+                </div>
+              )}
               {/* strip mini progres pose (disembunyikan di layar review: pose sudah tampil besar di panel tinjau) */}
               {photos.length > 0 && step !== "result" && step !== "review" && (
                 <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2">
@@ -420,14 +532,22 @@ export default function Booth() {
                 <button
                   type="button"
                   disabled={inSession || (step !== "review" && !cameraReady)}
-                  onClick={() => void (step === "review" ? composeNow() : startSession())}
+                  onClick={() =>
+                    void (step === "review"
+                      ? composeNow()
+                      : step === "waiting"
+                        ? captureNextPose(photos)
+                        : startSession())
+                  }
                   className="font-display min-w-0 flex-1 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-4 text-xl font-bold whitespace-nowrap text-white shadow-[0_10px_0_rgba(0,0,0,0.35)] transition-transform enabled:hover:scale-[1.02] enabled:active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50 sm:text-2xl"
                 >
                   {step === "review"
                     ? "✨ Susun Strip Foto"
-                    : inSession
-                      ? "Bersiap…"
-                      : "📸 JEPRET!"}
+                    : step === "waiting"
+                      ? `📸 Jepret Pose ${photos.length + 1} dari ${layout.poses}`
+                      : inSession
+                        ? "Bersiap…"
+                        : "📸 JEPRET!"}
                 </button>
                 <button
                   type="button"
@@ -464,6 +584,15 @@ export default function Booth() {
                 </button>
               </div>
             )}
+            {step === "waiting" && (
+              <button
+                type="button"
+                onClick={cancelSession}
+                className="font-display mx-auto mt-3 block rounded-full px-4 py-1.5 text-sm font-bold text-rose-300 underline-offset-4 transition-colors hover:text-rose-200 hover:underline"
+              >
+                ✕ Batalkan Sesi
+              </button>
+            )}
             {cameraNotice && step !== "result" && (
               <div className="mt-3 flex w-full max-w-full min-w-0 items-start gap-2 rounded-2xl bg-amber-400/15 px-4 py-2.5 text-left text-sm text-amber-200 ring-1 ring-amber-300/40">
                 <p className="min-w-0 flex-1">{cameraNotice}</p>
@@ -484,7 +613,7 @@ export default function Booth() {
                 <button
                   key={s}
                   type="button"
-                  disabled={inSession}
+                  disabled={sessionActive}
                   onClick={() => setTimerSec(s)}
                   className={`mx-1 rounded-full px-3 py-1 font-bold ${
                     timerSec === s ? "bg-yellow-400 text-indigo-950" : "bg-white/10 text-white"
@@ -579,7 +708,7 @@ export default function Booth() {
                 <OptionGroup label="1 · Mode — berapa orang?">
                   <div className="grid grid-cols-2 gap-2">
                     {MODES.map((m) => (
-                      <Choice key={m.id} active={mode.id === m.id} onClick={() => setMode(m)} disabled={inSession}>
+                      <Choice key={m.id} active={mode.id === m.id} onClick={() => setMode(m)} disabled={sessionActive}>
                         <span className="font-display font-bold">{m.name}</span>
                         <span className="block text-[11px] opacity-80">{m.desc}</span>
                       </Choice>
@@ -590,7 +719,7 @@ export default function Booth() {
                 <OptionGroup label="2 · Layout — susunan pose">
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
                     {LAYOUTS.map((l) => (
-                      <Choice key={l.id} active={layout.id === l.id} onClick={() => setLayout(l)} disabled={inSession}>
+                      <Choice key={l.id} active={layout.id === l.id} onClick={() => setLayout(l)} disabled={sessionActive}>
                         <span className="font-display text-sm font-bold">{l.name}</span>
                         <span className="block text-[11px] opacity-80">{l.desc}</span>
                       </Choice>
@@ -598,7 +727,18 @@ export default function Booth() {
                   </div>
                 </OptionGroup>
 
-                <OptionGroup label="3 · Filter — suasana foto">
+                <OptionGroup label="3 · Cara Jepret — manual atau otomatis?">
+                  <div className="grid grid-cols-2 gap-2">
+                    {CAPTURE_MODES.map((c) => (
+                      <Choice key={c.id} active={captureMode === c.id} onClick={() => setCaptureMode(c.id)} disabled={sessionActive}>
+                        <span className="font-display font-bold">{c.name}</span>
+                        <span className="block text-[11px] opacity-80">{c.desc}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                </OptionGroup>
+
+                <OptionGroup label="4 · Filter — suasana foto">
                   <div className="-mx-1 flex w-full max-w-full gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
                     {FILTERS.map((f) => {
                       const active = filter.id === f.id;
@@ -606,7 +746,7 @@ export default function Booth() {
                         <button
                           key={f.id}
                           type="button"
-                          disabled={inSession}
+                          disabled={sessionActive}
                           onClick={() => setFilter(f)}
                           aria-pressed={active}
                           className={`relative w-[92px] shrink-0 overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
@@ -644,7 +784,7 @@ export default function Booth() {
                   </div>
                 </OptionGroup>
 
-                <OptionGroup label="4 · Frame — pilih tema bingkai">
+                <OptionGroup label="5 · Frame — pilih tema bingkai">
                   <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
                     {FRAMES.map((f) => {
                       const active = frame.id === f.id;
@@ -652,7 +792,7 @@ export default function Booth() {
                         <button
                           key={f.id}
                           type="button"
-                          disabled={inSession}
+                          disabled={sessionActive}
                           onClick={() => setFrame(f)}
                           aria-pressed={active}
                           className={`min-w-0 overflow-hidden rounded-2xl bg-indigo-900/60 text-left transition disabled:opacity-50 ${
