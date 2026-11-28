@@ -1129,13 +1129,42 @@ function composeCanvas(
   const slotH =
     layout.rows === 1 ? areaH : (areaH - gap * (layout.rows - 1)) / layout.rows;
 
+  /**
+   * Kotak slot untuk pose ke-i. Layout 1x1 (Sekali Jepret): satu slot besar
+   * terpusat mengikuti rasio foto pertama — sebesar mungkin di dalam area
+   * slot tanpa memotong foto dan tanpa masuk ke wilayah header/footer,
+   * sehingga dekorasi frame tidak menutupi foto.
+   */
+  const slotRect = (i: number): { x: number; y: number; w: number; h: number } => {
+    if (layout.cols === 1 && layout.rows === 1 && images.length > 0) {
+      const ar = imgW(images[0]) / imgH(images[0]);
+      let w = areaW;
+      let h = Math.round(w / ar);
+      if (h > areaH) {
+        h = areaH;
+        w = Math.round(h * ar);
+      }
+      return {
+        x: areaX + Math.round((areaW - w) / 2),
+        y: areaY + Math.round((areaH - h) / 2),
+        w,
+        h,
+      };
+    }
+    const col = layout.cols === 1 ? 0 : i % 2;
+    const row = layout.cols === 1 ? i : Math.floor(i / 2);
+    return {
+      x: areaX + col * (slotW + gap),
+      y: areaY + row * (slotH + gap),
+      w: slotW,
+      h: slotH,
+    };
+  };
+
   // Panel miring ala komik untuk Komik Pop: backing putih-hitam sedikit miring di balik slot
   if (frame.id === "komik-pop") {
     images.slice(0, layout.poses).forEach((_, i) => {
-      const col = layout.cols === 1 ? 0 : i % 2;
-      const row = layout.cols === 1 ? i : Math.floor(i / 2);
-      const x = areaX + col * (slotW + gap);
-      const y = areaY + row * (slotH + gap);
+      const { x, y, w: slotW, h: slotH } = slotRect(i);
       ctx.save();
       ctx.translate(x + slotW / 2, y + slotH / 2);
       ctx.rotate(i % 2 === 0 ? -0.013 : 0.013);
@@ -1148,10 +1177,7 @@ function composeCanvas(
   }
 
   images.slice(0, layout.poses).forEach((img, i) => {
-    const col = layout.cols === 1 ? 0 : i % 2;
-    const row = layout.cols === 1 ? i : Math.floor(i / 2);
-    const x = areaX + col * (slotW + gap);
-    const y = areaY + row * (slotH + gap);
+    const { x, y, w: slotW, h: slotH } = slotRect(i);
     ctx.save();
     roundRect(ctx, x, y, slotW, slotH, 22);
     ctx.clip();

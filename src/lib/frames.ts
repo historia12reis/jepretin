@@ -197,6 +197,7 @@ export const LAYOUTS: LayoutDef[] = [
   { id: "strip3", name: "Strip 3 Pose", poses: 3, cols: 1, rows: 3, desc: "Favorit • 1 x 3 vertikal" },
   { id: "strip4", name: "Strip 4 Pose", poses: 4, cols: 1, rows: 4, desc: "Klasik • 1 x 4 vertikal" },
   { id: "grid4", name: "Grid 4 Pose", poses: 4, cols: 2, rows: 2, desc: "Kotak • 2 x 2" },
+  { id: "sekali", name: "Sekali Jepret", poses: 1, cols: 1, rows: 1, desc: "1 foto besar" },
 ];
 
 export interface ModeDef {

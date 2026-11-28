@@ -13,7 +13,7 @@ import {
 } from "@/lib/frames";
 import { composeStrip, renderFramePreview } from "@/lib/compose";
 
-type Step = "setup" | "capturing" | "composing" | "result";
+type Step = "setup" | "capturing" | "review" | "retaking" | "composing" | "result";
 
 /** Arah kamera: "user" = kamera depan, "environment" = kamera belakang. */
 type FacingMode = "user" | "environment";
@@ -209,8 +209,25 @@ export default function Booth() {
         }
         if (i < layout.poses - 1) await sleep(700);
       }
-      setStep("composing");
-      const url = await composeStrip(taken, frame, layout, todayLabel());
+      // Semua pose terkumpul -> layar tinjau dulu, belum langsung disusun.
+      setStep("review");
+    } catch {
+      setComposeError("Waduh, hasil foto gagal disusun. Coba Foto Lagi ya.");
+      setStep("setup");
+    } finally {
+      busyRef.current = false;
+      setCountdown(null);
+    }
+  };
+
+  /** Susun strip dari pose-pose yang sudah ditinjau (tombol di layar review). */
+  const composeNow = async () => {
+    if (busyRef.current || photos.length === 0) return;
+    busyRef.current = true;
+    setStep("composing");
+    setComposeError(null);
+    try {
+      const url = await composeStrip(photos, frame, layout, todayLabel());
       setResultUrl(url);
       setStep("result");
     } catch {
@@ -218,7 +235,44 @@ export default function Booth() {
       setStep("setup");
     } finally {
       busyRef.current = false;
+    }
+  };
+
+  /**
+   * Jepret ulang SATU pose dari layar review: hitung mundur yang sama,
+   * satu jepretan, lalu foto pada indeks itu saja yang diganti dan
+   * pengguna kembali ke layar review. Pose lain tidak disentuh.
+   * Filter/mode/kamera yang sedang aktif ikut terpakai lewat captureOne.
+   */
+  const retakePose = async (index: number) => {
+    if (busyRef.current || !cameraReady) return;
+    busyRef.current = true;
+    setStep("retaking");
+    setPoseIndex(index);
+    setComposeError(null);
+    try {
+      for (let t = timerSec; t >= 1; t--) {
+        setCountdown(t);
+        await sleep(1000);
+      }
       setCountdown(null);
+      setFlash(true);
+      const shot = captureOne();
+      await sleep(160);
+      setFlash(false);
+      if (shot) {
+        setPhotos((prev) => {
+          const next = [...prev];
+          next[index] = shot;
+          return next;
+        });
+      }
+    } catch {
+      // Jepret ulang gagal: pose lama dipertahankan, kembali ke review.
+    } finally {
+      busyRef.current = false;
+      setCountdown(null);
+      setStep("review");
     }
   };
 
@@ -239,7 +293,8 @@ export default function Booth() {
     setStep("setup");
   };
 
-  const inSession = step === "capturing" || step === "composing";
+  const inSession = step === "capturing" || step === "composing" || step === "retaking";
+  const inReview = step === "review" || step === "retaking";
 
   /**
    * Balik kamera depan <-> belakang. Stream lama dihentikan dulu sebelum
@@ -338,7 +393,9 @@ export default function Booth() {
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1 font-display text-sm font-bold text-yellow-200">
                   {step === "composing"
                     ? "Menyusun strip foto…"
-                    : `Pose ${poseIndex + 1} dari ${layout.poses}`}
+                    : step === "retaking"
+                      ? `Mengulang Pose ${poseIndex + 1}`
+                      : `Pose ${poseIndex + 1} dari ${layout.poses}`}
                 </div>
               )}
               {/* strip mini progres pose */}
@@ -362,11 +419,15 @@ export default function Booth() {
               <div className="mt-5 flex w-full max-w-full min-w-0 gap-3">
                 <button
                   type="button"
-                  disabled={!cameraReady || inSession}
-                  onClick={() => void startSession()}
+                  disabled={inSession || (step !== "review" && !cameraReady)}
+                  onClick={() => void (step === "review" ? composeNow() : startSession())}
                   className="font-display min-w-0 flex-1 rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-4 text-2xl font-bold whitespace-nowrap text-white shadow-[0_10px_0_rgba(0,0,0,0.35)] transition-transform enabled:hover:scale-[1.02] enabled:active:translate-y-1 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {inSession ? "Bersiap…" : "📸 JEPRET!"}
+                  {step === "review"
+                    ? "✨ Susun Strip Foto"
+                    : inSession
+                      ? "Bersiap…"
+                      : "📸 JEPRET!"}
                 </button>
                 <button
                   type="button"
@@ -454,6 +515,65 @@ export default function Booth() {
                   Ukuran cetak 1200 × 1800 px (4 × 6 inci). Tombol Cetak memakai ukuran kertas 4R.
                 </p>
               </div>
+            ) : inReview ? (
+              <div className="w-full max-w-full min-w-0 space-y-4">
+                <div>
+                  <p className="font-display text-xl font-bold text-yellow-200">
+                    Tinjau Pose Kamu 👀
+                  </p>
+                  <p className="mt-1 text-sm text-indigo-200">
+                    {step === "retaking"
+                      ? `Sedang mengulang Pose ${poseIndex + 1} — lihat ke kamera ya!`
+                      : "Ada pose yang kurang sreg? Jepret ulang pose itu saja, pose lain tidak berubah."}
+                  </p>
+                </div>
+                <div
+                  className={`grid gap-3 ${photos.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
+                >
+                  {photos.map((p, i) => (
+                    <figure
+                      key={i}
+                      className="min-w-0 overflow-hidden rounded-2xl bg-indigo-900/60 ring-1 ring-white/20"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p}
+                        alt={`Pose ${i + 1}`}
+                        className="block h-auto w-full"
+                      />
+                      <figcaption className="flex flex-col gap-1.5 px-2.5 py-2">
+                        <span className="font-display text-sm font-bold text-indigo-50">
+                          Pose {i + 1}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={step !== "review" || !cameraReady}
+                          onClick={() => void retakePose(i)}
+                          className="font-display rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white ring-1 ring-white/40 transition enabled:hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          ↺ Ulangi Pose Ini
+                        </button>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={step !== "review" || photos.length === 0}
+                  onClick={() => void composeNow()}
+                  className="font-display w-full rounded-full bg-gradient-to-r from-pink-500 via-rose-500 to-orange-400 py-3.5 text-lg font-bold text-white shadow transition-transform enabled:hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  ✨ Susun Strip Foto
+                </button>
+                <button
+                  type="button"
+                  disabled={step !== "review"}
+                  onClick={resetAll}
+                  className="font-display w-full rounded-full bg-white/10 py-3 text-base font-bold text-white ring-2 ring-white/40 transition-transform enabled:hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  ↺ Ulang Semua Pose
+                </button>
+              </div>
             ) : (
               <div className="space-y-5">
                 <OptionGroup label="1 · Mode — berapa orang?">
@@ -468,7 +588,7 @@ export default function Booth() {
                 </OptionGroup>
 
                 <OptionGroup label="2 · Layout — susunan pose">
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
                     {LAYOUTS.map((l) => (
                       <Choice key={l.id} active={layout.id === l.id} onClick={() => setLayout(l)} disabled={inSession}>
                         <span className="font-display text-sm font-bold">{l.name}</span>
