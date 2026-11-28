@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+}
+
+.font-display {
+  font-family: var(--font-display), "Baloo 2", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-body), "Nunito", system-ui, sans-serif;
+  background: #0b0620;
+  color: #f5f3ff;
+}
+
+/* ===== Marquee teks berjalan ===== */
+@keyframes marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-track {
+  animation: marquee-scroll 22s linear infinite;
+  will-change: transform;
+}
+
+/* ===== Lampu marquee berkedip ===== */
+@keyframes bulb-blink {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1.25);
+  }
+  50% {
+    opacity: 0.45;
+    filter: brightness(0.8);
+  }
+}
+.bulb {
+  animation: bulb-blink 1.6s ease-in-out infinite;
+}
+.bulb-alt {
+  animation-delay: 0.8s;
+}
+
+/* ===== Angka hitung mundur ===== */
+@keyframes count-pop {
+  0% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  85% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.9);
+    opacity: 0.6;
+  }
+}
+.count-pop {
+  animation: count-pop 0.95s ease-out both;
+}
+
+/* ===== Flash jepretan ===== */
+@keyframes flash-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.flash-anim {
+  animation: flash-fade 0.35s ease-out both;
+}
+
+/* ===== Goyang halus untuk elemen karnaval ===== */
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+.sway {
+  animation: sway 5s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .bulb,
+  .count-pop,
+  .sway {
+    animation: none !important;
+  }
+  .flash-anim {
+    animation-duration: 0.01s;
+  }
+}
+
+/* ===== Cetak: hanya foto hasil, ukuran 4R ===== */
+#print-area {
+  display: none;
+}
+
+@page {
+  size: 4in 6in;
+  margin: 0;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  #print-area {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    width: 4in;
+    height: 6in;
+  }
+  #print-area img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+}
